@@ -1,0 +1,6 @@
+{
+  "name": "FarmVoice AI",
+  "description": "An AI-powered bilingual agricultural voice assistant helping farmers in English and Telugu with crop selection, soil preparation, irrigation, fertilizers, and pest management.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

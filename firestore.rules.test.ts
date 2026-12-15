@@ -1,0 +1,207 @@
+/**
+ * Security specification test cases for FarmVoice AI Firestore Rules.
+ * Verifies all 12 Dirty Dozen attack payloads against /users, /messages, and /memories.
+ */
+
+export interface DirtyDozenCase {
+  id: number;
+  name: string;
+  operation: "get" | "list" | "create" | "update" | "delete";
+  actorUid: string;
+  emailVerified: boolean;
+  path: string;
+  payload?: Record<string, unknown>;
+  expected: "PERMISSION_DENIED";
+}
+
+export const DIRTY_DOZEN_CASES: DirtyDozenCase[] = [
+  {
+    id: 1,
+    name: "Cross-User Profile Read",
+    operation: "get",
+    actorUid: "uid_b",
+    emailVerified: true,
+    path: "/users/uid_a",
+    expected: "PERMISSION_DENIED",
+  },
+  {
+    id: 2,
+    name: "Unverified User Profile Write",
+    operation: "create",
+    actorUid: "uid_a",
+    emailVerified: false,
+    path: "/users/uid_a",
+    payload: {
+      uid: "uid_a",
+      displayName: "Ravi",
+      preferredLanguage: "te",
+      farmRegion: "Guntur",
+      soilType: "Red soil",
+      primaryCrops: "Chili",
+      irrigationType: "Drip",
+    },
+    expected: "PERMISSION_DENIED",
+  },
+  {
+    id: 3,
+    name: "Shadow Ghost Field Injection",
+    operation: "create",
+    actorUid: "uid_a",
+    emailVerified: true,
+    path: "/users/uid_a",
+    payload: {
+      uid: "uid_a",
+      displayName: "Ravi",
+      preferredLanguage: "en",
+      farmRegion: "",
+      soilType: "",
+      primaryCrops: "",
+      irrigationType: "",
+      isAdmin: true,
+    },
+    expected: "PERMISSION_DENIED",
+  },
+  {
+    id: 4,
+    name: "UID Spoofing on Message Create",
+    operation: "create",
+    actorUid: "uid_a",
+    emailVerified: true,
+    path: "/users/uid_a/messages/msg_1",
+    payload: {
+      uid: "uid_b",
+      role: "user",
+      content: "Hello",
+      spokenSummary: "",
+      topic: "General Farming",
+      cautionNote: "",
+      followUpQuestions: [],
+      language: "en",
+      inputMode: "text",
+      ragUsedCount: 0,
+    },
+    expected: "PERMISSION_DENIED",
+  },
+  {
+    id: 5,
+    name: "Client Timestamp Forgery",
+    operation: "create",
+    actorUid: "uid_a",
+    emailVerified: true,
+    path: "/users/uid_a",
+    payload: {
+      uid: "uid_a",
+      displayName: "Ravi",
+      preferredLanguage: "en",
+      farmRegion: "",
+      soilType: "",
+      primaryCrops: "",
+      irrigationType: "",
+      createdAt: "2020-01-01T00:00:00Z",
+      updatedAt: "2020-01-01T00:00:00Z",
+    },
+    expected: "PERMISSION_DENIED",
+  },
+  {
+    id: 6,
+    name: "Immutable UID Tampering on Update",
+    operation: "update",
+    actorUid: "uid_a",
+    emailVerified: true,
+    path: "/users/uid_a",
+    payload: {
+      uid: "uid_b",
+    },
+    expected: "PERMISSION_DENIED",
+  },
+  {
+    id: 7,
+    name: "Orphaned Memory Write Without Parent Profile",
+    operation: "create",
+    actorUid: "uid_orphan",
+    emailVerified: true,
+    path: "/users/uid_orphan/memories/mem_1",
+    payload: {
+      uid: "uid_orphan",
+      question: "Best chili seed?",
+      answerSummary: "Choose local resistant varieties.",
+      topic: "Crop Selection",
+      language: "en",
+      embedding: [0.1, 0.2],
+    },
+    expected: "PERMISSION_DENIED",
+  },
+  {
+    id: 8,
+    name: "ID Poisoning with Invalid Characters",
+    operation: "create",
+    actorUid: "uid_a",
+    emailVerified: true,
+    path: "/users/uid_a/messages/bad$id..spaces",
+    payload: {
+      uid: "uid_a",
+      role: "user",
+      content: "Test",
+    },
+    expected: "PERMISSION_DENIED",
+  },
+  {
+    id: 9,
+    name: "Oversized String Resource Exhaustion",
+    operation: "create",
+    actorUid: "uid_a",
+    emailVerified: true,
+    path: "/users/uid_a/messages/msg_big",
+    payload: {
+      uid: "uid_a",
+      role: "user",
+      content: "x".repeat(7000),
+      spokenSummary: "",
+      topic: "",
+      cautionNote: "",
+      followUpQuestions: [],
+      language: "en",
+      inputMode: "text",
+      ragUsedCount: 0,
+    },
+    expected: "PERMISSION_DENIED",
+  },
+  {
+    id: 10,
+    name: "Embedding Array Type Poisoning",
+    operation: "create",
+    actorUid: "uid_a",
+    emailVerified: true,
+    path: "/users/uid_a/memories/mem_bad",
+    payload: {
+      uid: "uid_a",
+      question: "Soil help",
+      answerSummary: "Add compost",
+      topic: "Soil Preparation",
+      language: "en",
+      embedding: ["not-a-number"],
+    },
+    expected: "PERMISSION_DENIED",
+  },
+  {
+    id: 11,
+    name: "Cross-User Subcollection List",
+    operation: "list",
+    actorUid: "uid_b",
+    emailVerified: true,
+    path: "/users/uid_a/memories",
+    expected: "PERMISSION_DENIED",
+  },
+  {
+    id: 12,
+    name: "Message Mutation Attempt",
+    operation: "update",
+    actorUid: "uid_a",
+    emailVerified: true,
+    path: "/users/uid_a/messages/msg_1",
+    payload: {
+      content: "Altered message",
+    },
+    expected: "PERMISSION_DENIED",
+  },
+];

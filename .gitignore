@@ -1,0 +1,9 @@
+node_modules/
+build/
+dist/
+.farmvoice-data/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example

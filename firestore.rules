@@ -1,0 +1,247 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // --- Entity Validation Blueprints (Anti-Update-Gap) ---
+    function isValidFarmerProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid',
+        'displayName',
+        'preferredLanguage',
+        'farmRegion',
+        'soilType',
+        'primaryCrops',
+        'irrigationType',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'displayName',
+        'preferredLanguage',
+        'farmRegion',
+        'soilType',
+        'primaryCrops',
+        'irrigationType',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.uid is string
+      && isValidId(data.uid)
+      && data.uid == request.auth.uid
+      && data.uid == userId
+      && data.displayName is string && data.displayName.size() <= 100
+      && data.preferredLanguage is string && data.preferredLanguage in ['en', 'te']
+      && data.farmRegion is string && data.farmRegion.size() <= 120
+      && data.soilType is string && data.soilType.size() <= 80
+      && data.primaryCrops is string && data.primaryCrops.size() <= 200
+      && data.irrigationType is string && data.irrigationType.size() <= 80
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidFollowUpList(listVal) {
+      return listVal is list
+        && listVal.size() <= 3
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 220));
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.keys().hasAll([
+        'uid',
+        'role',
+        'content',
+        'spokenSummary',
+        'topic',
+        'cautionNote',
+        'followUpQuestions',
+        'language',
+        'inputMode',
+        'ragUsedCount',
+        'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'role',
+        'content',
+        'spokenSummary',
+        'topic',
+        'cautionNote',
+        'followUpQuestions',
+        'language',
+        'inputMode',
+        'ragUsedCount',
+        'createdAt'
+      ])
+      && data.uid is string
+      && isValidId(data.uid)
+      && data.uid == request.auth.uid
+      && data.uid == userId
+      && data.role is string && data.role in ['user', 'assistant']
+      && data.content is string && data.content.size() >= 1 && data.content.size() <= 6000
+      && data.spokenSummary is string && data.spokenSummary.size() <= 1000
+      && data.topic is string && data.topic.size() <= 60
+      && data.cautionNote is string && data.cautionNote.size() <= 600
+      && isValidFollowUpList(data.followUpQuestions)
+      && data.language is string && data.language in ['en', 'te']
+      && data.inputMode is string && data.inputMode in ['voice', 'text']
+      && data.ragUsedCount is number && data.ragUsedCount >= 0 && data.ragUsedCount <= 10
+      && data.createdAt is timestamp;
+    }
+
+    function isValidEmbeddingVector(vec) {
+      return vec is list
+        && vec.size() >= 1
+        && vec.size() <= 256
+        && vec[0] is number;
+    }
+
+    function isValidFarmMemory(data, userId) {
+      return data.keys().hasAll([
+        'uid',
+        'question',
+        'answerSummary',
+        'topic',
+        'language',
+        'embedding',
+        'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'question',
+        'answerSummary',
+        'topic',
+        'language',
+        'embedding',
+        'createdAt'
+      ])
+      && data.uid is string
+      && isValidId(data.uid)
+      && data.uid == request.auth.uid
+      && data.uid == userId
+      && data.question is string && data.question.size() >= 1 && data.question.size() <= 1000
+      && data.answerSummary is string && data.answerSummary.size() >= 1 && data.answerSummary.size() <= 1000
+      && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 60
+      && data.language is string && data.language in ['en', 'te']
+      && isValidEmbeddingVector(data.embedding)
+      && data.createdAt is timestamp;
+    }
+
+    // --- Collection 1: Farmer Profiles ---
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidFarmerProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidFarmerProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update farm profile & language preferences
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'preferredLanguage',
+            'farmRegion',
+            'soilType',
+            'primaryCrops',
+            'irrigationType',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // --- Collection 2: Farmer Private Chat Messages ---
+      match /messages/{messageId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(messageId)
+          && existing().uid == request.auth.uid;
+
+        allow list: if isVerifiedOwner(userId)
+          && existing().uid == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(messageId)
+          && isValidChatMessage(incoming(), userId)
+          && incoming().createdAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if false;
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(messageId)
+          && existing().uid == request.auth.uid;
+      }
+
+      // --- Collection 3: Farmer Private RAG Memory Vectors ---
+      match /memories/{memoryId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(memoryId)
+          && existing().uid == request.auth.uid;
+
+        allow list: if isVerifiedOwner(userId)
+          && existing().uid == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(memoryId)
+          && isValidFarmMemory(incoming(), userId)
+          && incoming().createdAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if false;
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(memoryId)
+          && existing().uid == request.auth.uid;
+      }
+    }
+  }
+}

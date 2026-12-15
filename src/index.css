@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", "Noto Sans Telugu", system-ui, sans-serif;
+  --font-sans: "DM Sans", "Noto Sans Telugu", system-ui, sans-serif;
+  --color-gpt-canvas: #FFFFFF;
+  --color-gpt-sidebar: #F9F9F9;
+  --color-gpt-surface: #F4F4F4;
+  --color-gpt-hover: #ECECEC;
+  --color-gpt-border: #E5E5E5;
+  --color-gpt-ink: #0D0D0D;
+  --color-gpt-muted: #676767;
+  --color-gpt-accent: #10A37F;
+  --color-gpt-accent-hover: #0E8A6B;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-gpt-canvas);
+    color: var(--color-gpt-ink);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

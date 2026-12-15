@@ -1,0 +1,222 @@
+{
+  "entities": {
+    "FarmerProfile": {
+      "title": "FarmerProfile",
+      "description": "Private agricultural profile for an authenticated farmer used to personalize RAG farming guidance.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the farmer."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100,
+          "description": "Farmer's preferred display name."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "te"],
+          "description": "Preferred UI and voice language."
+        },
+        "farmRegion": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "District or region of the farm (e.g. Guntur, Andhra Pradesh)."
+        },
+        "soilType": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Dominant soil type (e.g. Red soil, Black cotton soil)."
+        },
+        "primaryCrops": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200,
+          "description": "Crops currently grown or planned."
+        },
+        "irrigationType": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Water source or irrigation method (e.g. Drip, Borewell, Rainfed)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "preferredLanguage",
+        "farmRegion",
+        "soilType",
+        "primaryCrops",
+        "irrigationType",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessageRecord": {
+      "title": "ChatMessageRecord",
+      "description": "A single persisted chat message belonging to an authenticated farmer.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"],
+          "description": "Sender role."
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 6000,
+          "description": "Plain-text message body."
+        },
+        "spokenSummary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000,
+          "description": "Concise spoken summary for TTS playback."
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60,
+          "description": "Agricultural topic category."
+        },
+        "cautionNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 600,
+          "description": "Local verification reminder."
+        },
+        "followUpQuestions": {
+          "type": "array",
+          "description": "Up to 3 suggested follow-up questions."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "te"],
+          "description": "Language of the message."
+        },
+        "inputMode": {
+          "type": "string",
+          "enum": ["voice", "text"],
+          "description": "Whether the prompt was spoken or typed."
+        },
+        "ragUsedCount": {
+          "type": "number",
+          "description": "Number of previous chat memories used to personalize this answer."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of message creation."
+        }
+      },
+      "required": [
+        "uid",
+        "role",
+        "content",
+        "spokenSummary",
+        "topic",
+        "cautionNote",
+        "followUpQuestions",
+        "language",
+        "inputMode",
+        "ragUsedCount",
+        "createdAt"
+      ]
+    },
+    "FarmMemoryVector": {
+      "title": "FarmMemoryVector",
+      "description": "Semantic RAG memory entry storing a past Q&A pair and its 256-dim Gemini embedding vector.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Farmer's past question."
+        },
+        "answerSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Concise summary of the advice given."
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Agricultural topic label."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "te"],
+          "description": "Language of the Q&A memory."
+        },
+        "embedding": {
+          "type": "array",
+          "description": "256-dimensional float vector from gemini-embedding-2."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of memory creation."
+        }
+      },
+      "required": [
+        "uid",
+        "question",
+        "answerSummary",
+        "topic",
+        "language",
+        "embedding",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/FarmerProfile" },
+      "description": "Private farmer profile document keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessageRecord" },
+      "description": "Private persisted chat history for the authenticated farmer."
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/FarmMemoryVector" },
+      "description": "Private semantic RAG memory vectors generated from previous chats."
+    }
+  }
+}
